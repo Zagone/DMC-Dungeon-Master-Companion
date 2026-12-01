@@ -180,7 +180,7 @@ function annullaModificheMondo() {
             <button type="submit" class="pulsante principale dmc-btn">Crea sessione</button>
           </form>
           <div v-else-if="faseCreazione === 'chatgpt'" class="creazione-chatgpt-campagna">
-            <CreazioneAssistitaCampagna modalita="sessioni" />
+            <CreazioneAssistitaCampagna modalita="sessioni" :campagna="campagna" />
           </div>
         </template>
       </div>
