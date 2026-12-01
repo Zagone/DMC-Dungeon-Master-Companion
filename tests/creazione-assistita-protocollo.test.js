@@ -15,44 +15,54 @@ const importazioneSessioni = readFileSync(
   new URL('../src/components/ImportaSessioniJSON.vue', import.meta.url), 'utf8',
 )
 
-test('Prompt campagna: protocollo breve, incrementale e indipendente dall’account', () => {
+test('Prompt campagna: conversazione breve, senza riepiloghi e con esportazione compatibile', () => {
   const testo = creaPromptCreazioneDMC({
     titolo: 'Il Giardino Infranto',
     premessa: 'I fiumi hanno cambiato corso.',
-    pg: 4,
-    livello: 3,
-    sessioni: 4,
+    pg: 4, livello: 3, sessioni: 4,
   })
   assert.match(testo, /Il Giardino Infranto/)
   assert.match(testo, /I fiumi hanno cambiato corso/)
-  assert.match(testo, /massimo 180 parole/)
-  assert.match(testo, /NON una trattazione di tutte le scene/)
-  assert.match(testo, /aggiorna SOLO le parti modificate/)
-  assert.match(testo, /In esame:/)
-  assert.match(testo, /Proposta:/)
-  assert.match(testo, /Da decidere:/)
-  assert.match(testo, /Prossimo passo:/)
-  assert.match(testo, /COMANDO DI ESPORTAZIONE \(NON CASE-SENSITIVE\)/)
-  assert.match(testo, /«esporta dmc», «ESPORTA DMC», «Esporta», «genera il JSON»/)
-  assert.match(testo, /NON pretendere una formula esatta/)
-  assert.doesNotMatch(testo, /non passare all.esportazione finché non scrivo esattamente/i)
+  assert.match(testo, /80–140 parole/)
+  assert.match(testo, /Una sola tornata iniziale di domande/)
+  assert.match(testo, /NON richiederlo di nuovo/i)
+  assert.match(testo, /niente riassunti delle scelte pregresse/i)
+  assert.match(testo, /Se il DM scrive «vai avanti», «continua» o «\. »|Se il DM scrive «vai avanti», «continua» o «\. »/i)
+  assert.match(testo, /ESPORTAZIONE — COMANDO LIBERO/)
   assert.match(testo, /dmc-archivio-campagne/)
   assert.match(testo, /"versione":2/)
   assert.match(testo, /creaturePersonali/)
-  assert.match(testo, /richiedeCreature.*SUGGERIMENTI facoltativi/)
-  assert.match(testo, /Non dichiarare di aver creato un allegato se non esiste/)
+  assert.match(testo, /richiedeCreature/)
+  assert.match(testo, /"guida":\[/)
+  assert.match(testo, /"indizi":\[/)
+  assert.match(testo, /"ambientazione":\{/)
   assert.match(testo, /Incolla JSON/)
 })
 
-test('Protocollo sessioni: usa il formato compatibile e mantiene le fasi', () => {
+test('Protocollo sessioni: riceve l’atlante della campagna senza inventare la continuità', () => {
   const testo = creaPromptCreazioneDMC(
     { titolo: 'Secondo atto', sessioni: 2, livello: 5 }, 'sessioni',
+    {
+      campagna: {
+        nome: 'Il Sesto Rintocco',
+        descrizione: 'L’ombra del campanile.',
+        ambientazione: { divinita: 'Tre dee della notte', fazioni: 'Custodi del Lago' },
+      },
+      sessioni: [{ titolo: 'Primo atto', obiettivi: 'Scoprire i capitelli' }],
+    },
   )
   assert.match(testo, /dmc-sessioni/)
   assert.match(testo, /"versione":1/)
   assert.doesNotMatch(testo, /"formato":"dmc-archivio-campagne"/)
-  assert.match(testo, /una sessione\/scena alla volta/)
-  assert.match(testo, /COMANDO DI ESPORTAZIONE \(NON CASE-SENSITIVE\)/)
+  assert.match(testo, /Tre dee della notte/)
+  assert.match(testo, /Custodi del Lago/)
+  assert.match(testo, /Primo atto/)
+  assert.match(testo, /La continuità con le sessioni già giocate è responsabilità del DM/)
+  assert.match(testo, /"guida":\[/)
+  assert.match(testo, /"indizi":\[/)
+  assert.match(testo, /COMANDO LIBERO/)
+  const senzaContesto = creaPromptCreazioneDMC({ titolo: 'Nuova avventura' }, 'campagna')
+  assert.doesNotMatch(senzaContesto, /Tre dee della notte/)
 })
 
 test('Importazione senza file: JSON completo o unico blocco fenced json', () => {
