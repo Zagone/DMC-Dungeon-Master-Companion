@@ -64,3 +64,39 @@ test('ChatGPT: rifiuta input non conforme e valori fuori limite', () => {
     assert.throws(() => verificaArchivioSessioniChatGPT(d), /Formato non valido/)
   }
 })
+
+test('ChatGPT: una scena ricca con guida, indizi e incontro suggerito è valida', () => {
+  const d = valido()
+  d.sessioni[0].scene[0] = {
+    titolo: 'Il lago',
+    descrizione: 'L’acqua tace mentre una barca urta il pontile.',
+    guida: [
+      { testo: 'Mostrare la barca abbandonata.', condizione: 'All’arrivo', narrazione: 'La corda è tagliata.' },
+      { testo: 'Consentire una ricerca libera.' },
+    ],
+    indizi: [{ testo: 'Impronte dirette verso la collina.' }],
+    incontro: {
+      nemici: [],
+      opzionale: true,
+      richiedeCreature: ['2 goblin', '1 capogoblin'],
+      noteBilanciamento: 'Permettere una soluzione senza combattimento.',
+    },
+  }
+  assert.equal(verificaArchivioSessioniChatGPT(d), true)
+})
+
+test('ChatGPT: guide e indizi malformati vengono rifiutati', () => {
+  const modifiche = [
+    (sc) => { sc.guida = [{ testo: '' }] },
+    (sc) => { sc.guida = [{ testo: 'Valido', condizione: 7 }] },
+    (sc) => { sc.indizi = ['Indizio non strutturato'] },
+    (sc) => { sc.indizi = [{ testo: '' }] },
+    (sc) => { sc.incontro = { nemici: [], richiedeCreature: [{ id: 'falso' }] } },
+    (sc) => { sc.incontro = { nemici: [], opzionale: 'true' } },
+  ]
+  for (const modifica of modifiche) {
+    const d = valido()
+    modifica(d.sessioni[0].scene[0])
+    assert.throws(() => verificaArchivioSessioniChatGPT(d), /Formato non valido/)
+  }
+})
