@@ -95,16 +95,28 @@ function preparaSessione(s) {
       note: testo(sc.note) ? sc.note : '',
       alternativa: testo(sc.alternativa) ? sc.alternativa : '',
       personaggi: testo(sc.personaggi) ? sc.personaggi : '',
-      guida: [],
-      indizi: [],
+      guida: (sc.guida || []).map((passo) => ({
+        id: idUnivoco(),
+        testo: passo.testo.trim(),
+        condizione: testo(passo.condizione) ? passo.condizione : '',
+        narrazione: testo(passo.narrazione) ? passo.narrazione : '',
+        completato: false,
+      })),
+      indizi: (sc.indizi || []).map((indizio) => ({
+        id: idUnivoco(),
+        testo: indizio.testo.trim(),
+        rivelato: false,
+      })),
       pngIds: [],
       mostraRituale: false,
       incontro: {
         nemici: [],
-        opzionale: false,
-        richiedeCreature: [],
+        opzionale: sc.incontro?.opzionale === true,
+        richiedeCreature: (sc.incontro?.richiedeCreature || []).map((voce) => voce.trim()).filter(Boolean),
         suggerimentiPF: [],
-        noteBilanciamento: '',
+        noteBilanciamento: testo(sc.incontro?.noteBilanciamento)
+          ? sc.incontro.noteBilanciamento
+          : '',
       },
     }
   })
