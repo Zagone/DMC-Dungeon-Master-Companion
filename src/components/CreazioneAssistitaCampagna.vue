@@ -15,7 +15,11 @@ const props = defineProps({
   campagna: { type: Object, default: null },
 })
 const emit = defineEmits(['importata'])
-const chiave = computed(() => 'dmc_creazione_chatgpt_v1_' + props.modalita)
+const chiave = computed(() =>
+  props.modalita === 'sessioni' && props.campagna?.id
+    ? 'dmc_creazione_chatgpt_v2_sessioni_' + props.campagna.id
+    : 'dmc_creazione_chatgpt_v1_' + props.modalita,
+)
 const campi = {
   titolo: '',
   premessa: '',
@@ -45,12 +49,16 @@ const campi = {
   collegamenti: '',
   istruzioni: '',
 }
+function predefiniti() {
+  return { ...campi, sessioni: props.modalita === 'sessioni' ? 1 : 4 }
+}
 function recupera() {
+  const base = predefiniti()
   try {
     const dato = JSON.parse(localStorage.getItem(chiave.value) || 'null')
-    if (!dato || typeof dato !== 'object' || Array.isArray(dato)) return { ...campi }
+    if (!dato || typeof dato !== 'object' || Array.isArray(dato)) return base
     return Object.fromEntries(
-      Object.entries(campi).map(([k, v]) => [
+      Object.entries(base).map(([k, v]) => [
         k,
         typeof v === 'number'
           ? Number.isFinite(Number(dato[k]))
@@ -62,7 +70,7 @@ function recupera() {
       ]),
     )
   } catch {
-    return { ...campi }
+    return base
   }
 }
 const dati = ref(recupera())
@@ -92,7 +100,7 @@ watch(
   { deep: true },
 )
 watch(
-  () => props.modalita,
+  () => [props.modalita, props.campagna?.id],
   () => {
     dati.value = recupera()
     fase.value = 'progettazione'
@@ -193,7 +201,7 @@ function scaricaJsonCampagna() {
   stato.value = 'JSON salvato sul dispositivo. Puoi anche importarlo direttamente qui.'
 }
 function azzeraBozza() {
-  dati.value = { ...campi }
+  dati.value = predefiniti()
   try {
     localStorage.removeItem(chiave.value)
   } catch {
@@ -446,7 +454,8 @@ async function importaCampagna() {
     </div>
     <div v-else class="generazione">
       <p>
-        ChatGPT lavorerà per decisioni brevi, una sezione alla volta. Per esportare, puoi scrivere
+        ChatGPT proporrà una scaletta, farà solo le domande decisive e svilupperà i dettagli
+        senza riepiloghi ripetuti. Per esportare, puoi scrivere
         «esporta», «esporta dmc» o «genera il JSON», senza maiuscole obbligatorie.
       </p>
       <label
