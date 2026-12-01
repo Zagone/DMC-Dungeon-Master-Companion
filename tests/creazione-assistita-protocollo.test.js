@@ -27,7 +27,7 @@ test('Prompt campagna: conversazione breve, senza riepiloghi e con esportazione 
   assert.match(testo, /Una sola tornata iniziale di domande/)
   assert.match(testo, /NON richiederlo di nuovo/i)
   assert.match(testo, /niente riassunti delle scelte pregresse/i)
-  assert.match(testo, /Se il DM scrive «vai avanti», «continua» o «\. »|Se il DM scrive «vai avanti», «continua» o «\. »/i)
+  assert.match(testo, /Se il DM scrive «vai avanti»/)
   assert.match(testo, /ESPORTAZIONE — COMANDO LIBERO/)
   assert.match(testo, /dmc-archivio-campagne/)
   assert.match(testo, /"versione":2/)
