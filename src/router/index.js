@@ -3,6 +3,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import { sezioniCampagna } from '../dati/sezioniCampagna.js'
 
 import { trovaCampagna } from '../stato/statoCampagne.js'
+import { memorizzaRitornoCampagna } from '../stato/ritornoCampagna.js'
 
 /*
  * R3 — Caricamento differito delle viste.
@@ -69,7 +70,13 @@ const router = createRouter({
   },
 })
 
-router.beforeEach((to) => {
+router.beforeEach((to, from) => {
+  if (to.name === 'bestiario-globale') {
+    memorizzaRitornoCampagna(
+      ['campagna', 'sezione-campagna'].includes(from.name) ? from.fullPath : null,
+    )
+  }
+
   if (!['campagna', 'sezione-campagna'].includes(to.name)) {
     return true
   }
