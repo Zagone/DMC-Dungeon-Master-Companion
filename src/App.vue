@@ -4,9 +4,15 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import logoDMC from './assets/logo/dmc-logo-header.png'
 import { trovaCampagna } from './stato/statoCampagne.js'
+import { ultimoPercorsoCampagna } from './stato/ritornoCampagna.js'
 import './stili/layout-globale.css'
 
 const route = useRoute()
+const destinazioneCampagne = computed(() =>
+  route.name === 'bestiario-globale' && ultimoPercorsoCampagna.value
+    ? ultimoPercorsoCampagna.value
+    : { name: 'libreria' },
+)
 const campagna = computed(() => {
   const id = route.params.id
   return typeof id === 'string' ? trovaCampagna(id) : null
@@ -105,7 +111,8 @@ function tiraDadi() {
         <RouterLink :to="{ name: 'dashboard' }" :class="{ attivo: route.name === 'dashboard' }"
           >Home</RouterLink
         >
-        <RouterLink :to="{ name: 'libreria' }" :class="{ attivo: route.name === 'libreria' }"
+        <RouterLink :to="destinazioneCampagne" :class="{ attivo: route.name === 'libreria' }"
+          :title="route.name === 'bestiario-globale' && ultimoPercorsoCampagna ? 'Torna alla campagna precedente' : 'Tutte le campagne'"
           >Campagne</RouterLink
         >
         <RouterLink :to="{ name: 'compendio' }" :class="{ attivo: route.name === 'compendio' }"
