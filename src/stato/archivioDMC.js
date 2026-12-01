@@ -90,7 +90,15 @@ export function creaBackup(ids) {
     }
     if (!verificaDati(d)) throw new Error(`Dati mancanti o incompleti per “${c.nome}”.`)
     fissaIncontri(d)
-    return { nome: c.nome, descrizione: c.descrizione, stato: c.stato, dati: d }
+    return {
+      nome: c.nome,
+      descrizione: c.descrizione,
+      stato: c.stato,
+      ...(c.ambientazione && typeof c.ambientazione === 'object'
+        ? { ambientazione: copiaDati(c.ambientazione) }
+        : {}),
+      dati: d,
+    }
   })
   const a = {
     formato: FORMATO_ARCHIVIO,
