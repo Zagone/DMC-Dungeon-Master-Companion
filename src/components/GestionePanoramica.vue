@@ -7,8 +7,12 @@ import { aggiornaCampagna } from '../stato/statoCampagne.js'
 const emit = defineEmits(['vai-sezione', 'modifica-campagna', 'riprendi-sessione', 'apri-sessione'])
 const CreazioneAssistitaCampagna = defineAsyncComponent(() => import('./CreazioneAssistitaCampagna.vue'))
 const nuovaSessione = ref('')
-const creazioneManualeAperta = ref(false)
-const creazioneAssistitaAperta = ref(false)
+const faseCreazione = ref(null)
+
+function cambiaFaseCreazione(fase) {
+  faseCreazione.value = faseCreazione.value === fase ? null : fase
+}
+
 const erroreCreazione = ref('')
 function creaSessione() {
   const titolo = nuovaSessione.value.trim()
@@ -38,7 +42,7 @@ function creaSessione() {
     return
   }
   nuovaSessione.value = ''
-  creazioneManualeAperta.value = false
+  faseCreazione.value = null
   erroreCreazione.value = ''
   nextTick(() => emit('apri-sessione', sessione.id))
 }
@@ -144,23 +148,41 @@ function annullaModificheMondo() {
           <h3 id="titolo-sessioni-campagna">Sessioni della campagna</h3>
           <small>{{ sessioni.length }} {{ sessioni.length === 1 ? 'sessione' : 'sessioni' }}</small>
         </div>
-        <div class="azioni-sessioni-campagna">
-          <button type="button" class="pulsante secondario dmc-btn dmc-btn--secondary" :aria-expanded="creazioneManualeAperta" @click="creazioneManualeAperta = !creazioneManualeAperta; creazioneAssistitaAperta = false">
-            + Crea sessione
+        <button
+          type="button"
+          class="pulsante secondario dmc-btn dmc-btn--secondary"
+          :aria-expanded="faseCreazione !== null"
+          aria-controls="scelta-creazione-sessione"
+          @click="cambiaFaseCreazione('scelta')"
+        >
+          {{ faseCreazione === null ? '+ Crea sessione' : '− Chiudi creazione' }}
+        </button>
+      </header>
+      <div v-if="faseCreazione !== null" id="scelta-creazione-sessione" class="flusso-creazione-sessione">
+        <div v-if="faseCreazione === 'scelta'" class="opzioni-creazione-sessione" role="group" aria-label="Modalità di creazione della sessione">
+          <button type="button" class="scelta-creazione-sessione dmc-pannello dmc-carta" @click="faseCreazione = 'manuale'">
+            <strong>Crea da zero</strong>
+            <span>Prepara manualmente le scene e le informazioni della sessione.</span>
           </button>
-          <button type="button" class="pulsante secondario dmc-btn dmc-btn--secondary" :aria-expanded="creazioneAssistitaAperta" @click="creazioneAssistitaAperta = !creazioneAssistitaAperta; creazioneManualeAperta = false">
-            Crea con ChatGPT
+          <button type="button" class="scelta-creazione-sessione dmc-pannello dmc-carta" @click="faseCreazione = 'chatgpt'">
+            <strong>Crea con ChatGPT</strong>
+            <span>Progetta la sessione e importa il JSON compatibile con DMC.</span>
           </button>
         </div>
-      </header>
-      <form v-if="creazioneManualeAperta" class="creazione-sessione-campagna" @submit.prevent="creaSessione">
-        <label>Titolo della nuova sessione
-          <input v-model="nuovaSessione" class="dmc-campo" required maxlength="150" placeholder="Es. Il consiglio delle ombre" />
-        </label>
-        <button type="submit" class="pulsante principale dmc-btn">Crea sessione</button>
-      </form>
-      <div v-if="creazioneAssistitaAperta" class="creazione-chatgpt-campagna">
-        <CreazioneAssistitaCampagna modalita="sessioni" />
+        <template v-else>
+          <button type="button" class="pulsante secondario dmc-btn dmc-btn--secondary" @click="faseCreazione = 'scelta'">
+            ← Cambia modalità
+          </button>
+          <form v-if="faseCreazione === 'manuale'" class="creazione-sessione-campagna" @submit.prevent="creaSessione">
+            <label>Titolo della nuova sessione
+              <input v-model="nuovaSessione" class="dmc-campo" required maxlength="150" placeholder="Es. Il consiglio delle ombre" />
+            </label>
+            <button type="submit" class="pulsante principale dmc-btn">Crea sessione</button>
+          </form>
+          <div v-else-if="faseCreazione === 'chatgpt'" class="creazione-chatgpt-campagna">
+            <CreazioneAssistitaCampagna modalita="sessioni" />
+          </div>
+        </template>
       </div>
       <p v-if="erroreCreazione" role="alert" class="testo">{{ erroreCreazione }}</p>
       <p v-if="!sessioni.length" class="testo secondario">
@@ -533,6 +555,26 @@ function annullaModificheMondo() {
 .atlante-modifica textarea { width: 100%; min-height: 85px; resize: vertical; }
 .atlante-azioni { display: flex; gap: var(--dmc-space-3); flex-wrap: wrap; }
 @media (max-width: 680px) { .elenco-sessioni-campagna, .atlante-campagna { padding: var(--dmc-space-4); } }
+.flusso-creazione-sessione { display: grid; gap: var(--dmc-space-3); margin-bottom: var(--dmc-space-4); }
+.opzioni-creazione-sessione {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: var(--dmc-space-3);
+}
+.scelta-creazione-sessione {
+  display: grid;
+  align-content: start;
+  gap: var(--dmc-space-2);
+  width: 100%;
+  min-height: 110px;
+  padding: var(--dmc-space-4);
+  color: var(--dmc-cream);
+  text-align: left;
+  cursor: pointer;
+}
+.scelta-creazione-sessione strong { color: var(--dmc-amber-light); font-size: 16px; }
+.scelta-creazione-sessione span { color: var(--dmc-muted-light); font-size: 13px; line-height: 1.5; }
+.scelta-creazione-sessione:hover, .scelta-creazione-sessione:focus-visible { border-color: var(--dmc-amber); }
 .azioni-sessioni-campagna {
   display: flex;
   flex-wrap: wrap;
