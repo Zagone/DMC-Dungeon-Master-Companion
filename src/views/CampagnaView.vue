@@ -262,6 +262,15 @@ function vaiSezione(id) {
   })
 }
 
+function apriSessione(id) {
+  if (!campagnaId.value || !dati.value?.sessioni?.some((sessione) => sessione.id === id)) return
+  router.push({
+    name: 'sezione-campagna',
+    params: { id: campagnaId.value, sezione: 'sessioni' },
+    query: { sessione: id },
+  })
+}
+
 function riprendiSessione() {
   if (conduzioneAttiva.value) {
     vaiSezione('sessioni')
@@ -448,6 +457,7 @@ function eliminaCampagnaAttiva() {
               @vai-sezione="vaiSezione"
               @modifica-campagna="apriImpostazioni"
               @riprendi-sessione="riprendiSessione"
+              @apri-sessione="apriSessione"
             />
           </section>
 
