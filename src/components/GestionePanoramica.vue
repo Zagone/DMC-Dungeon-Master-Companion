@@ -37,7 +37,7 @@ function salvaMondo() {
     sezioniMondo.map(({ id }) => [id, String(modificheMondo[id] || '').trim()]),
   )
   const successo = aggiornaCampagna(props.campagna.id, {
-    ambientazione: { ...(props.campagna.ambientazione || {}), ...campi },
+    ambientazione: { ...props.campagna.ambientazione, ...campi },
   })
   messaggioMondo.value = successo
     ? 'Informazioni sul mondo salvate.'
