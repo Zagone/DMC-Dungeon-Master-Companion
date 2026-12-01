@@ -9,9 +9,16 @@ import SchedaTatticaCreatura from './SchedaTatticaCreatura.vue'
 const dati = computed(() => datiCampagna.value)
 const personaggi = computed(() => dati.value?.personaggi || [])
 const nemici = computed(() => dati.value?.nemici || [])
+const numeroPG = computed(() => personaggi.value.filter((p) => p.tipoPartecipante !== 'png').length)
+const numeroAlleatiPNG = computed(() => personaggi.value.filter((p) => p.tipoPartecipante === 'png').length)
 
 const nuovoPG = ref({ nome: '', ca: 13, pfMax: 20 })
 const moduloPGAperto = ref(false)
+const sceltaAlleatoAperta = ref(false)
+const tipoAlleato = ref(null)
+const ricercaAlleato = ref('')
+const pngScelto = ref('')
+const quantitaAlleati = ref(1)
 
 const ricercaMostro = ref('')
 const mostroScelto = ref('')
@@ -87,6 +94,53 @@ const iniziativeMancanti = computed(
       (c) => !iniziativaValida(c) && (c.categoria === 'PG' || Number(c.pf) > 0),
     ).length,
 )
+
+const alleatiDisponibili = computed(() =>
+  creatureBestiario.value
+    .filter(utilizzabile)
+    .filter((c) => testoRicercaCreatura(c).includes(normalizza(ricercaAlleato.value)))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'it')),
+)
+
+function scegliTipoAlleato(tipo) {
+  tipoAlleato.value = tipo
+  moduloPGAperto.value = tipo === 'pg'
+  pulisciMessaggi()
+}
+
+function chiudiSceltaAlleato() {
+  sceltaAlleatoAperta.value = false
+  tipoAlleato.value = null
+  moduloPGAperto.value = false
+  ricercaAlleato.value = ''
+  pngScelto.value = ''
+  quantitaAlleati.value = 1
+}
+
+function aggiungiPNGAlleato() {
+  const creatura = alleatiDisponibili.value.find((c) => c.id === pngScelto.value)
+  const quantita = Number(quantitaAlleati.value)
+  if (!creatura || !Number.isInteger(quantita) || quantita < 1 || quantita > 30) {
+    errore.value = 'Seleziona un PNG e una quantità da 1 a 30.'
+    return
+  }
+
+  const nomi = new Set(personaggi.value.map((p) => p.nome))
+  for (let i = 0; i < quantita; i++) {
+    let numero = 1
+    let nome = creatura.nome
+    while (nomi.has(nome)) {
+      nome = `${creatura.nome} ${++numero}`
+    }
+    dati.value.personaggi.push({
+      ...creaIstanza(creatura, nome),
+      tipoPartecipante: 'png',
+    })
+    nomi.add(nome)
+  }
+  chiudiSceltaAlleato()
+  pulisciMessaggi()
+}
 
 const mostriDisponibili = computed(() => {
   const ricerca = normalizza(ricercaMostro.value)
@@ -316,7 +370,7 @@ function aggiungiPG() {
     pfMax: 20,
   }
 
-  moduloPGAperto.value = false
+  chiudiSceltaAlleato()
   pulisciMessaggi()
 }
 
@@ -704,18 +758,69 @@ function nuovoIncontro() {
 
     <header class="titolo-gruppo">
       <div class="titolo-conteggio">
-        <h3>Personaggi</h3>
-        <span>{{ personaggi.length }} PG</span>
+        <h3>Personaggi e alleati</h3>
+        <span>{{ numeroPG }} PG · {{ numeroAlleatiPNG }} PNG alleati</span>
       </div>
 
       <button
         type="button"
         class="pulsante principale dmc-btn"
-        @click="moduloPGAperto = !moduloPGAperto"
+        @click="sceltaAlleatoAperta ? chiudiSceltaAlleato() : sceltaAlleatoAperta = true"
+        :aria-expanded="sceltaAlleatoAperta"
       >
-        {{ moduloPGAperto ? '− Chiudi' : '+ Aggiungi PG' }}
+        {{ sceltaAlleatoAperta ? '− Chiudi' : '+ Aggiungi alleato' }}
       </button>
     </header>
+
+    <!-- SCELTA A DUE LIVELLI, COERENTE CON LA CREAZIONE DELLE CREATURE -->
+    <div v-if="sceltaAlleatoAperta" class="pannello selettore-mostri dmc-pannello">
+      <div class="scelta-tipo-alleato" role="group" aria-label="Tipo di alleato">
+        <button
+          type="button"
+          class="scelta-alleato dmc-pannello dmc-carta"
+          :aria-pressed="tipoAlleato === 'pg'"
+          @click="scegliTipoAlleato('pg')"
+        >
+          <strong>Aggiungi PG</strong>
+          <span>Inserisci un personaggio giocante con nome, CA e PF.</span>
+        </button>
+        <button
+          type="button"
+          class="scelta-alleato dmc-pannello dmc-carta"
+          :aria-pressed="tipoAlleato === 'png'"
+          @click="scegliTipoAlleato('png')"
+        >
+          <strong>Aggiungi PNG</strong>
+          <span>Scegli una creatura dal Bestiario da schierare con il gruppo.</span>
+        </button>
+      </div>
+      <form
+        v-if="tipoAlleato === 'png'"
+        class="selettore-alleato-png"
+        @submit.prevent="aggiungiPNGAlleato"
+      >
+        <label>
+          Cerca nel Bestiario
+          <input class="dmc-campo" v-model="ricercaAlleato" placeholder="Nome del PNG o creatura..." />
+        </label>
+        <div class="nuovo-pg">
+          <label class="espandi">
+            PNG alleato
+            <select class="dmc-campo" v-model="pngScelto" required>
+              <option value="">Seleziona una creatura</option>
+              <option v-for="creatura in alleatiDisponibili" :key="creatura.id" :value="creatura.id">
+                {{ creatura.nome }} · CA {{ creatura.ca }} · {{ creatura.pfMax }} PF
+              </option>
+            </select>
+          </label>
+          <label class="numero">
+            Quantità
+            <input class="dmc-campo" type="number" v-model.number="quantitaAlleati" min="1" max="30" />
+          </label>
+          <button type="submit" class="pulsante principale dmc-btn">Aggiungi PNG</button>
+        </div>
+      </form>
+    </div>
 
     <!-- AGGIUNTA PG -->
 
@@ -738,7 +843,7 @@ function nuovoIncontro() {
       <button type="submit" class="pulsante principale dmc-btn">Salva PG</button>
     </form>
 
-    <p v-if="!personaggi.length" class="vuoto">Nessun personaggio presente.</p>
+    <p v-if="!personaggi.length" class="vuoto">Nessun PG o PNG alleato presente.</p>
 
     <!-- SCHEDE PG -->
 
@@ -755,6 +860,7 @@ function nuovoIncontro() {
         <header class="riga">
           <div class="nome">
             <h4>{{ pg.nome }}</h4>
+              <small v-if="pg.tipoPartecipante === 'png'">PNG alleato</small>
             <small v-if="attivo?.id === pg.id" class="evidenza"> TURNO ATTIVO </small>
           </div>
 
@@ -1298,6 +1404,27 @@ function nuovoIncontro() {
 </template>
 
 <style scoped>
+.scelta-tipo-alleato {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--dmc-space-3);
+}
+.scelta-alleato {
+  display: grid;
+  align-content: start;
+  gap: var(--dmc-space-2);
+  width: 100%;
+  min-height: 100px;
+  padding: var(--dmc-space-4);
+  color: var(--dmc-cream);
+  text-align: left;
+  cursor: pointer;
+}
+.scelta-alleato strong { color: var(--dmc-amber); font-size: 16px; }
+.scelta-alleato span { color: var(--dmc-muted-light); font-size: 13px; }
+.scelta-alleato[aria-pressed='true'] { border-color: var(--dmc-amber); }
+.selettore-alleato-png { display: grid; gap: var(--dmc-space-3); margin-top: var(--dmc-space-4); }
+
 /*
  * DMC — Gestione Battaglia
  * UI.5.2 — Condizioni espandibili
