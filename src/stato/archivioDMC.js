@@ -25,6 +25,21 @@ function verificaDati(d) {
     typeof d.iniziativa === 'object'
   )
 }
+const SEZIONI_MONDO = ['storia', 'territori', 'divinita', 'fazioni', 'culti', 'eserciti']
+
+function ambientazioneValida(ambientazione) {
+  return (
+    ambientazione === undefined ||
+    (ambientazione &&
+      typeof ambientazione === 'object' &&
+      !Array.isArray(ambientazione) &&
+      SEZIONI_MONDO.every(
+        (chiave) =>
+          ambientazione[chiave] === undefined || typeof ambientazione[chiave] === 'string',
+      ))
+  )
+}
+
 export function verificaArchivio(a) {
   if (
     !a ||
@@ -35,7 +50,13 @@ export function verificaArchivio(a) {
   )
     throw new Error('Il file non è un backup DMC compatibile.')
   for (const v of a.campagne) {
-    if (!v || typeof v.nome !== 'string' || !v.nome.trim() || !verificaDati(v.dati))
+    if (
+      !v ||
+      typeof v.nome !== 'string' ||
+      !v.nome.trim() ||
+      !verificaDati(v.dati) ||
+      !ambientazioneValida(v.ambientazione)
+    )
       throw new Error('Una o più campagne contengono dati non validi.')
     for (const s of v.dati.sessioni) {
       if (!s || typeof s !== 'object' || Array.isArray(s))
