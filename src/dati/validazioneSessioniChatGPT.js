@@ -11,7 +11,7 @@ const guidaValida = (v) =>
     v.every(
       (passo) =>
         oggetto(passo) &&
-        titolo(passo.testo) &&
+        testo(passo.testo, 1500) && passo.testo.trim().length > 0 &&
         facoltativo(passo.condizione, 5000) &&
         facoltativo(passo.narrazione, 15000),
     ))
@@ -19,7 +19,7 @@ const indiziValidi = (v) =>
   v === undefined ||
   (Array.isArray(v) &&
     v.length <= 50 &&
-    v.every((indizio) => oggetto(indizio) && titolo(indizio.testo)))
+    v.every((indizio) => oggetto(indizio) && testo(indizio.testo, 1500) && indizio.testo.trim().length > 0))
 const incontroValido = (v) =>
   v === undefined ||
   v === null ||
