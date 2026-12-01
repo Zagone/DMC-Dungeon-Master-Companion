@@ -395,3 +395,17 @@
     transition: none;
   }
 }
+
+/* Creazione campagna: stessa scelta gerarchica in Home e Libreria. */
+.dv-modale--assistita { width: min(1080px, 96vw); max-width: 1080px; }
+.dv-modale { max-height: 90vh; overflow-y: auto; }
+.dv-overlay { overflow-y: auto; }
+.dv-testata-creazione { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dv-testata-creazione h2 { margin: 0; }
+.dv-scelta-creazione { display: grid; gap: var(--dmc-space-4); }
+.dv-opzioni-creazione { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--dmc-space-3); }
+.dv-opzione-creazione { display: grid; align-content: start; gap: var(--dmc-space-2); padding: var(--dmc-space-4); min-height: 120px; color: var(--dmc-cream); font: inherit; text-align: left; cursor: pointer; }
+.dv-opzione-creazione strong { color: var(--dmc-amber-light); font-size: 16px; }
+.dv-opzione-creazione span { color: var(--dmc-muted-light); font-size: 13px; line-height: 1.5; }
+.dv-opzione-creazione:hover, .dv-opzione-creazione:focus-visible { border-color: var(--dmc-amber); }
+.dv-creazione-manuale { display: grid; gap: var(--dmc-space-3); }
