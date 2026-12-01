@@ -1,9 +1,40 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { datiCampagna, conduzioneAttiva } from '../stato/statoDatiCampagna.js'
+import { datiCampagna, conduzioneAttiva, idUnivoco } from '../stato/statoDatiCampagna.js'
+import { defineAsyncComponent, nextTick } from 'vue'
 import { aggiornaCampagna } from '../stato/statoCampagne.js'
 
-const emit = defineEmits(['vai-sezione', 'modifica-campagna', 'riprendi-sessione'])
+const emit = defineEmits(['vai-sezione', 'modifica-campagna', 'riprendi-sessione', 'apri-sessione'])
+const CreazioneAssistitaCampagna = defineAsyncComponent(() => import('./CreazioneAssistitaCampagna.vue'))
+const nuovaSessione = ref('')
+const creazioneManualeAperta = ref(false)
+const creazioneAssistitaAperta = ref(false)
+const erroreCreazione = ref('')
+function creaSessione() {
+  const titolo = nuovaSessione.value.trim()
+  if (!titolo || !datiCampagna.value) return
+  const sessione = {
+    id: idUnivoco(),
+    titolo,
+    data: '',
+    stato: 'preparazione',
+    obiettivi: '',
+    resoconto: '',
+    pgPrevisti: datiCampagna.value.personaggi?.filter((p) => p.tipoPartecipante !== 'png').length || 4,
+    livelloPrevisto: 2,
+    scenaAttivaId: null,
+    sceneVisitateIds: [],
+    risorseNarrative: [],
+    rituale: { descrizione: '', partecipanti: [] },
+    scene: [],
+  }
+  datiCampagna.value.sessioni.push(sessione)
+  nuovaSessione.value = ''
+  creazioneManualeAperta.value = false
+  erroreCreazione.value = ''
+  nextTick(() => emit('apri-sessione', sessione.id))
+}
+const schedaMondoAttiva = ref('storia')
 
 const sessioni = computed(() => datiCampagna.value?.sessioni || [])
 const sezioniMondo = [
@@ -105,12 +136,27 @@ function annullaModificheMondo() {
           <h3 id="titolo-sessioni-campagna">Sessioni della campagna</h3>
           <small>{{ sessioni.length }} {{ sessioni.length === 1 ? 'sessione' : 'sessioni' }}</small>
         </div>
-        <button type="button" class="pulsante secondario dmc-btn dmc-btn--secondary" @click="emit('vai-sezione', 'sessioni')">
-          Gestisci sessioni
-        </button>
+        <div class="azioni-sessioni-campagna">
+          <button type="button" class="pulsante secondario dmc-btn dmc-btn--secondary" :aria-expanded="creazioneManualeAperta" @click="creazioneManualeAperta = !creazioneManualeAperta; creazioneAssistitaAperta = false">
+            + Crea sessione
+          </button>
+          <button type="button" class="pulsante secondario dmc-btn dmc-btn--secondary" :aria-expanded="creazioneAssistitaAperta" @click="creazioneAssistitaAperta = !creazioneAssistitaAperta; creazioneManualeAperta = false">
+            Crea con ChatGPT
+          </button>
+        </div>
       </header>
+      <form v-if="creazioneManualeAperta" class="creazione-sessione-campagna" @submit.prevent="creaSessione">
+        <label>Titolo della nuova sessione
+          <input v-model="nuovaSessione" class="dmc-campo" required maxlength="150" placeholder="Es. Il consiglio delle ombre" />
+        </label>
+        <button type="submit" class="pulsante principale dmc-btn">Crea sessione</button>
+      </form>
+      <div v-if="creazioneAssistitaAperta" class="creazione-chatgpt-campagna">
+        <CreazioneAssistitaCampagna modalita="sessioni" />
+      </div>
+      <p v-if="erroreCreazione" role="alert" class="testo">{{ erroreCreazione }}</p>
       <p v-if="!sessioni.length" class="testo secondario">
-        Non hai ancora preparato sessioni. Puoi crearne una dalla sezione Sessioni.
+        Nessuna sessione preparata. Creane una per iniziare.
       </p>
       <div v-else class="schede-sessioni-campagna">
         <button
@@ -118,7 +164,7 @@ function annullaModificheMondo() {
           :key="sessione.id"
           type="button"
           class="scheda-sessione-campagna dmc-carta"
-          @click="emit('vai-sezione', 'sessioni')"
+          @click="emit('apri-sessione', sessione.id)"
         >
           <span>
             <strong>{{ sessione.titolo || `Sessione ${indice + 1}` }}</strong>
@@ -141,32 +187,39 @@ function annullaModificheMondo() {
         <p class="testo secondario">
           Un archivio facoltativo per l'ambientazione. Compila solo le informazioni utili al tuo mondo.
         </p>
-        <template v-if="!modificaMondoAperta">
-          <div class="atlante-capitoli">
-            <details v-for="sezione in sezioniMondo" :key="sezione.id" class="atlante-capitolo">
-              <summary>
-                {{ sezione.titolo }}
-                <small>{{ campagna.ambientazione?.[sezione.id]?.trim() ? 'Compilato' : 'Da compilare' }}</small>
-              </summary>
-              <p class="testo" :class="{ secondario: !campagna.ambientazione?.[sezione.id]?.trim() }">
-                {{ campagna.ambientazione?.[sezione.id]?.trim() || sezione.suggerimento }}
-              </p>
-            </details>
-          </div>
-          <button type="button" class="pulsante secondario dmc-btn dmc-btn--secondary" @click="modificaMondoAperta = true; messaggioMondo = ''">
-            Modifica informazioni sul mondo
-          </button>
-        </template>
-        <form v-else class="atlante-modifica" @submit.prevent="salvaMondo">
-          <label v-for="sezione in sezioniMondo" :key="sezione.id">
+        <div class="schede-mondo" role="group" aria-label="Sezioni dell'ambientazione">
+          <button
+            v-for="sezione in sezioniMondo"
+            :key="sezione.id"
+            type="button"
+            class="scheda-mondo"
+            :class="{ 'scheda-mondo--attiva': schedaMondoAttiva === sezione.id }"
+            :aria-pressed="schedaMondoAttiva === sezione.id"
+            @click="schedaMondoAttiva = sezione.id"
+          >
             {{ sezione.titolo }}
-            <textarea class="dmc-campo" v-model="modificheMondo[sezione.id]" rows="3" :placeholder="sezione.suggerimento"></textarea>
-          </label>
-          <div class="atlante-azioni">
-            <button type="submit" class="pulsante principale dmc-btn">Salva il mondo</button>
-            <button type="button" class="pulsante secondario dmc-btn dmc-btn--secondary" @click="annullaModificheMondo">Annulla</button>
-          </div>
-        </form>
+          </button>
+        </div>
+        <div class="contenuto-mondo">
+          <template v-if="!modificaMondoAperta">
+            <p class="testo" :class="{ secondario: !campagna.ambientazione?.[schedaMondoAttiva]?.trim() }">
+              {{ campagna.ambientazione?.[schedaMondoAttiva]?.trim() || sezioniMondo.find((s) => s.id === schedaMondoAttiva)?.suggerimento }}
+            </p>
+            <button type="button" class="pulsante secondario dmc-btn dmc-btn--secondary" @click="modificaMondoAperta = true; messaggioMondo = ''">
+              Modifica {{ sezioniMondo.find((s) => s.id === schedaMondoAttiva)?.titolo.toLowerCase() }}
+            </button>
+          </template>
+          <form v-else class="atlante-modifica" @submit.prevent="salvaMondo">
+            <label>
+              {{ sezioniMondo.find((s) => s.id === schedaMondoAttiva)?.titolo }}
+              <textarea class="dmc-campo" v-model="modificheMondo[schedaMondoAttiva]" rows="6" :placeholder="sezioniMondo.find((s) => s.id === schedaMondoAttiva)?.suggerimento"></textarea>
+            </label>
+            <div class="atlante-azioni">
+              <button type="submit" class="pulsante principale dmc-btn">Salva</button>
+              <button type="button" class="pulsante secondario dmc-btn dmc-btn--secondary" @click="annullaModificheMondo">Annulla</button>
+            </div>
+          </form>
+        </div>
         <p v-if="messaggioMondo" role="status" class="testo">{{ messaggioMondo }}</p>
       </div>
     </details>
@@ -472,4 +525,28 @@ function annullaModificheMondo() {
 .atlante-modifica textarea { width: 100%; min-height: 85px; resize: vertical; }
 .atlante-azioni { display: flex; gap: var(--dmc-space-3); flex-wrap: wrap; }
 @media (max-width: 680px) { .elenco-sessioni-campagna, .atlante-campagna { padding: var(--dmc-space-4); } }
+.azioni-sessioni-campagna {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dmc-space-2);
+}
+.creazione-sessione-campagna { display: flex; flex-wrap: wrap; align-items: end; gap: var(--dmc-space-3); margin-bottom: var(--dmc-space-3); }
+.creazione-sessione-campagna label { display: grid; flex: 1 1 260px; gap: var(--dmc-space-2); color: var(--dmc-cream); }
+.creazione-chatgpt-campagna { margin-bottom: var(--dmc-space-3); }
+.schede-mondo { display: flex; flex-wrap: wrap; gap: 7px; }
+.scheda-mondo {
+  padding: 8px 11px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--dmc-cream);
+  background: var(--dmc-surface);
+  border: 1px solid var(--dmc-border-soft);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.scheda-mondo:hover, .scheda-mondo:focus-visible { border-color: var(--dmc-amber); }
+.scheda-mondo--attiva { border-color: var(--dmc-amber); background: var(--dmc-surface-raised); color: var(--dmc-amber); }
+.contenuto-mondo { min-height: 130px; padding: var(--dmc-space-4); background: var(--dmc-surface-soft); border: 1px solid var(--dmc-border-soft); border-radius: var(--dmc-radius-sm); }
+.contenuto-mondo > template, .contenuto-mondo .atlante-modifica { width: 100%; }
+.contenuto-mondo .testo { margin-bottom: var(--dmc-space-3); }
 </style>
