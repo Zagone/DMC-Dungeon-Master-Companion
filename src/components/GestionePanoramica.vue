@@ -1,21 +1,56 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { datiCampagna, conduzioneAttiva } from '../stato/statoDatiCampagna.js'
-
-defineProps({
-  campagna: {
-    type: Object,
-    required: true,
-  },
-})
+import { aggiornaCampagna } from '../stato/statoCampagne.js'
 
 const emit = defineEmits(['vai-sezione', 'modifica-campagna', 'riprendi-sessione'])
 
-const numeroSessioni = computed(() => datiCampagna.value?.sessioni?.length ?? 0)
-
-const numeroPG = computed(() => datiCampagna.value?.personaggi?.length ?? 0)
-
-const numeroNemici = computed(() => datiCampagna.value?.nemici?.length ?? 0)
+const sessioni = computed(() => datiCampagna.value?.sessioni || [])
+const sezioniMondo = [
+  { id: 'storia', titolo: 'Storia del mondo', suggerimento: 'Origini, epoche, eventi che hanno plasmato il mondo.' },
+  { id: 'territori', titolo: 'Luoghi e territori', suggerimento: 'Regni, città, regioni, geografia e luoghi rilevanti.' },
+  { id: 'divinita', titolo: 'Divinità e religioni', suggerimento: 'Dei, pantheon, credenze e rapporti con i fedeli.' },
+  { id: 'fazioni', titolo: 'Fazioni e poteri', suggerimento: 'Organizzazioni, casate, alleanze e conflitti politici.' },
+  { id: 'culti', titolo: 'Culti e società segrete', suggerimento: 'Gruppi clandestini, sette, ordini e obiettivi nascosti.' },
+  { id: 'eserciti', titolo: 'Eserciti e conflitti', suggerimento: 'Forze militari, strategie, guerre e rivalità.' },
+]
+const props = defineProps({
+  campagna: { type: Object, required: true },
+})
+const modificheMondo = reactive({})
+const modificaMondoAperta = ref(false)
+const messaggioMondo = ref('')
+const capitoliCompilati = computed(() =>
+  sezioniMondo.filter(({ id }) => String(props.campagna.ambientazione?.[id] || '').trim()),
+)
+watch(
+  () => props.campagna.ambientazione,
+  (ambientazione) => {
+    for (const { id } of sezioniMondo) {
+      modificheMondo[id] = String(ambientazione?.[id] || '')
+    }
+  },
+  { immediate: true },
+)
+function salvaMondo() {
+  const campi = Object.fromEntries(
+    sezioniMondo.map(({ id }) => [id, String(modificheMondo[id] || '').trim()]),
+  )
+  const successo = aggiornaCampagna(props.campagna.id, {
+    ambientazione: { ...(props.campagna.ambientazione || {}), ...campi },
+  })
+  messaggioMondo.value = successo
+    ? 'Informazioni sul mondo salvate.'
+    : 'Salvataggio non riuscito: verifica lo spazio disponibile.'
+  if (successo) modificaMondoAperta.value = false
+}
+function annullaModificheMondo() {
+  for (const { id } of sezioniMondo) {
+    modificheMondo[id] = String(props.campagna.ambientazione?.[id] || '')
+  }
+  modificaMondoAperta.value = false
+  messaggioMondo.value = ''
+}
 </script>
 
 <template>
@@ -64,40 +99,77 @@ const numeroNemici = computed(() => datiCampagna.value?.nemici?.length ?? 0)
       </button>
     </div>
 
-    <div class="collegamenti">
-      <button
-        type="button"
-        class="collegamento dmc-pannello dmc-pannello--rilievo dmc-carta"
-        @click="emit('vai-sezione', 'sessioni')"
-      >
-        <span class="nome"> Sessioni <span>→</span> </span>
+    <section class="elenco-sessioni-campagna dmc-pannello" aria-labelledby="titolo-sessioni-campagna">
+      <header class="intestazione">
+        <div>
+          <h3 id="titolo-sessioni-campagna">Sessioni della campagna</h3>
+          <small>{{ sessioni.length }} {{ sessioni.length === 1 ? 'sessione' : 'sessioni' }}</small>
+        </div>
+        <button type="button" class="pulsante secondario dmc-btn dmc-btn--secondary" @click="emit('vai-sezione', 'sessioni')">
+          Gestisci sessioni
+        </button>
+      </header>
+      <p v-if="!sessioni.length" class="testo secondario">
+        Non hai ancora preparato sessioni. Puoi crearne una dalla sezione Sessioni.
+      </p>
+      <div v-else class="schede-sessioni-campagna">
+        <button
+          v-for="(sessione, indice) in sessioni"
+          :key="sessione.id"
+          type="button"
+          class="scheda-sessione-campagna dmc-carta"
+          @click="emit('vai-sezione', 'sessioni')"
+        >
+          <span>
+            <strong>{{ sessione.titolo || `Sessione ${indice + 1}` }}</strong>
+            <small>{{ sessione.scene?.length || 0 }} scene</small>
+          </span>
+          <small v-if="conduzioneAttiva?.sessione.id === sessione.id" class="segnale-sessione">In conduzione</small>
+          <span aria-hidden="true">→</span>
+        </button>
+      </div>
+    </section>
 
-        <strong>{{ numeroSessioni }}</strong>
-        <small>Sessioni preparate</small>
-      </button>
-
-      <button
-        type="button"
-        class="collegamento dmc-pannello dmc-pannello--rilievo dmc-carta"
-        @click="emit('vai-sezione', 'battaglia')"
-      >
-        <span class="nome"> Battaglia <span>→</span> </span>
-
-        <strong>{{ numeroPG }}</strong>
-        <small>PG · {{ numeroNemici }} nemici presenti</small>
-      </button>
-
-      <button
-        type="button"
-        class="collegamento dmc-pannello dmc-pannello--rilievo dmc-carta"
-        @click="emit('vai-sezione', 'note')"
-      >
-        <span class="nome"> Note <span>→</span> </span>
-
-        <strong>✎</strong>
-        <small>Appunti del Dungeon Master</small>
-      </button>
-    </div>
+    <details class="atlante-campagna dmc-pannello">
+      <summary>
+        <span>
+          <strong>Il mondo della campagna</strong>
+          <small>Storia, luoghi, divinità, fazioni e conflitti · {{ capitoliCompilati.length }}/{{ sezioniMondo.length }} sezioni compilate</small>
+        </span>
+      </summary>
+      <div class="atlante-contenuto">
+        <p class="testo secondario">
+          Un archivio facoltativo per l'ambientazione. Compila solo le informazioni utili al tuo mondo.
+        </p>
+        <template v-if="!modificaMondoAperta">
+          <div class="atlante-capitoli">
+            <details v-for="sezione in sezioniMondo" :key="sezione.id" class="atlante-capitolo">
+              <summary>
+                {{ sezione.titolo }}
+                <small>{{ campagna.ambientazione?.[sezione.id]?.trim() ? 'Compilato' : 'Da compilare' }}</small>
+              </summary>
+              <p class="testo" :class="{ secondario: !campagna.ambientazione?.[sezione.id]?.trim() }">
+                {{ campagna.ambientazione?.[sezione.id]?.trim() || sezione.suggerimento }}
+              </p>
+            </details>
+          </div>
+          <button type="button" class="pulsante secondario dmc-btn dmc-btn--secondary" @click="modificaMondoAperta = true; messaggioMondo = ''">
+            Modifica informazioni sul mondo
+          </button>
+        </template>
+        <form v-else class="atlante-modifica" @submit.prevent="salvaMondo">
+          <label v-for="sezione in sezioniMondo" :key="sezione.id">
+            {{ sezione.titolo }}
+            <textarea class="dmc-campo" v-model="modificheMondo[sezione.id]" rows="3" :placeholder="sezione.suggerimento"></textarea>
+          </label>
+          <div class="atlante-azioni">
+            <button type="submit" class="pulsante principale dmc-btn">Salva il mondo</button>
+            <button type="button" class="pulsante secondario dmc-btn dmc-btn--secondary" @click="annullaModificheMondo">Annulla</button>
+          </div>
+        </form>
+        <p v-if="messaggioMondo" role="status" class="testo">{{ messaggioMondo }}</p>
+      </div>
+    </details>
   </section>
 </template>
 
@@ -346,4 +418,58 @@ const numeroNemici = computed(() => datiCampagna.value?.nemici?.length ?? 0)
     transition: none;
   }
 }
+
+/* Panoramica: sessioni visibili, archivio del mondo progressivo e facoltativo. */
+.elenco-sessioni-campagna, .atlante-campagna {
+  padding: var(--dmc-space-5);
+  min-width: 0;
+}
+.elenco-sessioni-campagna .intestazione { margin-bottom: var(--dmc-space-3); }
+.elenco-sessioni-campagna .intestazione > div { display: grid; gap: var(--dmc-space-1); }
+.elenco-sessioni-campagna small, .atlante-campagna small { color: var(--dmc-muted-light); }
+.schede-sessioni-campagna, .atlante-capitoli { display: grid; gap: var(--dmc-space-2); }
+.scheda-sessione-campagna {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--dmc-space-3);
+  width: 100%;
+  padding: var(--dmc-space-3) var(--dmc-space-4);
+  border: 1px solid var(--dmc-border-soft);
+  color: var(--dmc-cream);
+  background: var(--dmc-surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.scheda-sessione-campagna > span:first-child { display: grid; gap: var(--dmc-space-1); }
+.scheda-sessione-campagna strong { color: var(--dmc-amber-light); }
+.scheda-sessione-campagna:hover, .scheda-sessione-campagna:focus-visible { border-color: var(--dmc-amber); }
+.segnale-sessione { color: var(--dmc-amber-light) !important; }
+.atlante-campagna > summary {
+  display: flex;
+  cursor: pointer;
+  color: var(--dmc-amber);
+  font-family: var(--dmc-font-display);
+}
+.atlante-campagna > summary strong { font-size: 19px; }
+.atlante-campagna > summary span { display: grid; gap: var(--dmc-space-1); }
+.atlante-contenuto {
+  display: grid;
+  gap: var(--dmc-space-4);
+  padding-top: var(--dmc-space-4);
+}
+.atlante-capitolo {
+  padding: var(--dmc-space-3);
+  border: 1px solid var(--dmc-border-soft);
+  border-radius: var(--dmc-radius-sm);
+  background: var(--dmc-surface);
+}
+.atlante-capitolo summary { display: flex; justify-content: space-between; gap: 12px; color: var(--dmc-cream); font-weight: 750; cursor: pointer; }
+.atlante-capitolo .testo { margin-top: var(--dmc-space-3); }
+.atlante-modifica { display: grid; gap: var(--dmc-space-3); }
+.atlante-modifica label { display: grid; gap: var(--dmc-space-1); color: var(--dmc-cream); }
+.atlante-modifica textarea { width: 100%; min-height: 85px; resize: vertical; }
+.atlante-azioni { display: flex; gap: var(--dmc-space-3); flex-wrap: wrap; }
+@media (max-width: 680px) { .elenco-sessioni-campagna, .atlante-campagna { padding: var(--dmc-space-4); } }
 </style>
