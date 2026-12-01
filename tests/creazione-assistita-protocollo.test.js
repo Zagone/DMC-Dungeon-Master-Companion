@@ -155,3 +155,28 @@ test('Anche le sessioni possono essere importate incollando il JSON', () => {
   assert.match(importazioneSessioni, /URL.createObjectURL\(blob\)/)
   assert.match(importazioneSessioni, /type="file"/)
 })
+
+test('Il generatore di sessioni recupera il mondo e isola le bozze per campagna', () => {
+  const sorgente = readFileSync(new URL('../src/components/CreazioneAssistitaCampagna.vue', import.meta.url), 'utf8')
+  const panoramica = readFileSync(new URL('../src/components/GestionePanoramica.vue', import.meta.url), 'utf8')
+  assert.match(sorgente, /dmc_creazione_chatgpt_v2_sessioni_/)
+  assert.match(sorgente, /props\.campagna\.id/)
+  assert.match(sorgente, /sessioni: props\.modalita === 'sessioni' \? 1 : 4/)
+  assert.match(sorgente, /contestoCampagna\.value/)
+  assert.match(sorgente, /ambientazione/)
+  assert.match(panoramica, /:campagna="campagna"/)
+})
+
+test('Importazione: le scene non perdono guida, indizi o suggerimenti di incontro', () => {
+  assert.match(importazioneSessioni, /guida: \(sc\.guida \|\| \[\]\)\.map/)
+  assert.match(importazioneSessioni, /indizi: \(sc\.indizi \|\| \[\]\)\.map/)
+  assert.match(importazioneSessioni, /id: idUnivoco\(\)/)
+  assert.match(importazioneSessioni, /richiedeCreature: \(sc\.incontro\?\.richiedeCreature \|\| \[\]\)/)
+  assert.match(importazioneSessioni, /noteBilanciamento: testo\(sc\.incontro\?\.noteBilanciamento\)/)
+})
+
+test('I backup delle campagne includono l’atlante del mondo', () => {
+  const archivio = readFileSync(new URL('../src/stato/archivioDMC.js', import.meta.url), 'utf8')
+  assert.match(archivio, /ambientazione: copiaDati\(c\.ambientazione\)/)
+  assert.match(archivio, /export function creaBackup\(/)
+})
