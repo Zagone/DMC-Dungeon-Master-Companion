@@ -4,6 +4,35 @@ const oggetto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const testo = (v, limite) => typeof v === 'string' && v.length <= limite
 const titolo = (v) => testo(v, 150) && v.trim().length > 0
 const facoltativo = (v, limite) => v === undefined || testo(v, limite)
+const guidaValida = (v) =>
+  v === undefined ||
+  (Array.isArray(v) &&
+    v.length <= 30 &&
+    v.every(
+      (passo) =>
+        oggetto(passo) &&
+        titolo(passo.testo) &&
+        facoltativo(passo.condizione, 5000) &&
+        facoltativo(passo.narrazione, 15000),
+    ))
+const indiziValidi = (v) =>
+  v === undefined ||
+  (Array.isArray(v) &&
+    v.length <= 50 &&
+    v.every((indizio) => oggetto(indizio) && titolo(indizio.testo)))
+const incontroValido = (v) =>
+  v === undefined ||
+  v === null ||
+  (oggetto(v) &&
+    Array.isArray(v.nemici) &&
+    v.nemici.length === 0 &&
+    (v.opzionale === undefined || typeof v.opzionale === 'boolean') &&
+    facoltativo(v.noteBilanciamento, 15000) &&
+    (v.richiedeCreature === undefined ||
+      (Array.isArray(v.richiedeCreature) &&
+        v.richiedeCreature.length <= 30 &&
+        v.richiedeCreature.every((nome) => testo(nome, 200)))))
+
 export function validaSessioneChatGPT(s) {
   if (
     !oggetto(s) ||
@@ -24,11 +53,9 @@ export function validaSessioneChatGPT(s) {
       titolo(sc.titolo) &&
       testo(sc.descrizione, 30000) &&
       ['orario', 'note', 'alternativa', 'personaggi'].every((k) => facoltativo(sc[k], 15000)) &&
-      (sc.incontro === undefined ||
-        sc.incontro === null ||
-        (oggetto(sc.incontro) &&
-          Array.isArray(sc.incontro.nemici) &&
-          sc.incontro.nemici.length === 0)),
+      guidaValida(sc.guida) &&
+      indiziValidi(sc.indizi) &&
+      incontroValido(sc.incontro),
   )
 }
 export function verificaArchivioSessioniChatGPT(dati) {
