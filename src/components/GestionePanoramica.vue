@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { datiCampagna, conduzioneAttiva, idUnivoco } from '../stato/statoDatiCampagna.js'
+import { datiCampagna, conduzioneAttiva, idUnivoco, salvaDatiCampagna } from '../stato/statoDatiCampagna.js'
 import { defineAsyncComponent, nextTick } from 'vue'
 import { aggiornaCampagna } from '../stato/statoCampagne.js'
 
@@ -29,6 +29,14 @@ function creaSessione() {
     scene: [],
   }
   datiCampagna.value.sessioni.push(sessione)
+  if (!salvaDatiCampagna()) {
+    datiCampagna.value.sessioni.splice(
+      datiCampagna.value.sessioni.findIndex((voce) => voce.id === sessione.id),
+      1,
+    )
+    erroreCreazione.value = 'Impossibile salvare la sessione. Controlla lo spazio disponibile.'
+    return
+  }
   nuovaSessione.value = ''
   creazioneManualeAperta.value = false
   erroreCreazione.value = ''
