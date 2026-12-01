@@ -14,6 +14,19 @@ test('La creazione manuale e assistita è disponibile nella panoramica, non nell
   assert.doesNotMatch(sessioni, /creaSessione|nuovaSessione|CreazioneAssistitaCampagna/)
 })
 
+test('La creazione di una sessione segue lo stesso schema a scelta delle creature', () => {
+  const sceltaCreatura = readFileSync(new URL('../src/components/SceltaCreazioneCreatura.vue', import.meta.url), 'utf8')
+  assert.match(panoramica, /@click="cambiaFaseCreazione\('scelta'\)"/)
+  assert.match(panoramica, /v-if="faseCreazione === 'scelta'"/)
+  assert.match(panoramica, /@click="faseCreazione = 'manuale'"/)
+  assert.match(panoramica, /@click="faseCreazione = 'chatgpt'"/)
+  assert.match(panoramica, /class="scelta-creazione-sessione dmc-pannello dmc-carta"/)
+  assert.match(sceltaCreatura, /class="scelta dmc-pannello dmc-carta"/)
+  assert.match(panoramica, /v-if="faseCreazione === 'manuale'"/)
+  assert.match(panoramica, /v-else-if="faseCreazione === 'chatgpt'"/)
+  assert.doesNotMatch(panoramica, /creazioneManualeAperta|creazioneAssistitaAperta/)
+})
+
 test('Le sessioni sono selezionabili singolarmente dalla panoramica', () => {
   assert.match(panoramica, /emit\('apri-sessione', sessione\.id\)/)
   assert.match(campagna, /@apri-sessione="apriSessione"/)
