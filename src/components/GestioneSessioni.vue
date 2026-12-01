@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import CreazioneAssistitaCampagna from './CreazioneAssistitaCampagna.vue'
+import { useRoute } from 'vue-router'
 import RegistroPNCampagna from './RegistroPNCampagna.vue'
 import StrumentiOpzionaliSessione from './StrumentiOpzionaliSessione.vue'
 import ImpostazioniSessione from './ImpostazioniSessione.vue'
@@ -28,6 +28,7 @@ import {
 } from '../dati/modelloCreatura.js'
 
 const emit = defineEmits(['vai-battaglia'])
+const route = useRoute()
 
 const dati = computed(() => datiCampagna.value)
 
@@ -42,7 +43,6 @@ const passoApertoId = ref(null)
 const schedaSupporto = ref(null)
 const conferma = ref(null)
 const messaggio = ref('')
-const nuovaSessione = ref('')
 const ricercaCreatura = ref('')
 const creaturaSelezionataId = ref('')
 const quantitaCreatura = ref(1)
@@ -114,45 +114,6 @@ const pngScena = (scena) =>
 // =====================================================
 // PREPARAZIONE DELLE SESSIONI
 // =====================================================
-
-function creaSessione() {
-  const titolo = nuovaSessione.value.trim()
-
-  if (!titolo || !dati.value) return
-
-  const sessione = {
-    id: idUnivoco(),
-    titolo,
-    data: '',
-    stato: 'preparazione',
-    obiettivi: '',
-    resoconto: '',
-    pgPrevisti: dati.value.personaggi?.length || 4,
-    livelloPrevisto: 2,
-    scenaAttivaId: null,
-    sceneVisitateIds: [],
-    risorseNarrative: [],
-    rituale: {
-      descrizione: '',
-      partecipanti: [],
-    },
-    scene: [],
-  }
-
-  dati.value.sessioni.push(sessione)
-
-  sessioneApertaId.value = sessione.id
-  sezionePreparazione.value[sessione.id] = 'base'
-  nuovaSessione.value = ''
-
-  // L'editor appena creato è ora subito sotto al modulo di creazione.
-  // Portiamo il focus sulla scheda, senza richiedere una ricerca manuale.
-  nextTick(() => {
-    const elemento = document.getElementById('dmc-sessione-' + sessione.id)
-    elemento?.focus({ preventScroll: true })
-    elemento?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-  })
-}
 
 function creaScena(sessione) {
   preparaSessione(sessione)
@@ -347,6 +308,17 @@ const mostraStati = (sessione, scena) =>
 
 const attivitaInCorso = (sessione) =>
   (sessione.rituale?.partecipanti || []).some((partecipante) => partecipante.attivo)
+
+// Una sessione selezionata dalla panoramica si apre direttamente in preparazione.
+watch(
+  () => route.query.sessione,
+  (id) => {
+    if (typeof id === 'string' && dati.value?.sessioni?.some((sessione) => sessione.id === id)) {
+      sessioneApertaId.value = id
+    }
+  },
+  { immediate: true },
+)
 
 // CORREZIONE DELLA SCHERMATA VUOTA:
 // inizializziamo i dati PRIMA del primo rendering.
@@ -579,30 +551,22 @@ function caricaIncontro(scena) {
         </small>
       </header>
 
-      <!-- NUOVA SESSIONE -->
-
-      <form class="nuova-sessione" @submit.prevent="creaSessione">
-        <label class="campo-flessibile">
-          Nuova sessione
-
-          <input
-            v-model="nuovaSessione"
-            class="dmc-campo"
-            required
-            maxlength="150"
-            placeholder="Titolo della sessione"
-          />
-        </label>
-
-        <button type="submit" class="dmc-btn">+ Crea sessione</button>
-      </form>
-
       <!-- ELENCO DELLE SESSIONI -->
 
-      <p v-if="!dati?.sessioni?.length" class="testo-secondario">Non ci sono ancora sessioni.</p>
+      <p v-if="!dati?.sessioni?.length" class="testo-secondario">Non ci sono ancora sessioni. Puoi crearne una dalla panoramica della campagna.</p>
+
+      <button
+        v-if="sessioneApertaId"
+        type="button"
+        class="dmc-btn dmc-btn--secondary"
+        @click="sessioneApertaId = null"
+      >
+        ← Tutte le sessioni
+      </button>
 
       <article
         v-for="(sessione, indiceSessione) in dati?.sessioni || []"
+        v-show="!sessioneApertaId || sessioneApertaId === sessione.id"
         :key="sessione.id"
         :id="'dmc-sessione-' + sessione.id"
         tabindex="-1"
@@ -849,16 +813,8 @@ function caricaIncontro(scena) {
         </div>
       </article>
 
-      <!-- STRUMENTI SECONDARI: dopo la preparazione delle sessioni. -->
-      <details class="dmc-pannello" style="margin: 16px 0">
-        <summary style="padding: 16px; cursor: pointer; color: var(--dmc-amber)">
-          Crea sessioni con ChatGPT
-        </summary>
-        <CreazioneAssistitaCampagna modalita="sessioni" />
-      </details>
-
       <!-- Il registro PNG mantiene il collegamento al Bestiario e alle scene. -->
-      <RegistroPNCampagna v-if="dati" :dati="dati" />
+      <RegistroPNCampagna v-if="dati && !sessioneApertaId" :dati="dati" />
 
       <p v-if="messaggio" class="messaggio" role="status">
         {{ messaggio }}
