@@ -4,12 +4,14 @@ import { useRouter } from 'vue-router'
 import { usaModale } from '../stato/usaModale.js'
 
 const GestioneArchivioDMC = defineAsyncComponent(() => import('../components/GestioneArchivioDMC.vue'))
+const CreazioneAssistitaCampagna = defineAsyncComponent(() => import('../components/CreazioneAssistitaCampagna.vue'))
 
 import { campagneOrdinate, creaCampagna } from '../stato/statoCampagne.js'
 
 const router = useRouter()
 
 const creazioneAperta = ref(false)
+const faseCreazione = ref('scelta')
 const modaleCreazione = ref(null)
 const nomeNuovaCampagna = ref('')
 const errore = ref('')
@@ -46,6 +48,7 @@ function apriCampagna(id) {
 }
 
 function apriCreazione() {
+  faseCreazione.value = 'scelta'
   nomeNuovaCampagna.value = ''
   errore.value = ''
   creazioneAperta.value = true
@@ -53,6 +56,7 @@ function apriCreazione() {
 
 function chiudiCreazione() {
   creazioneAperta.value = false
+  faseCreazione.value = 'scelta'
   nomeNuovaCampagna.value = ''
   errore.value = ''
 }
@@ -148,50 +152,72 @@ function nuovaCampagna() {
     </footer>
 
     <div v-if="creazioneAperta" class="lv-overlay dmc-overlay" @click.self="chiudiCreazione">
-      <form
+      <section
         ref="modaleCreazione"
         class="lv-modale dmc-modale"
+        :class="{ 'lv-modale--assistita': faseCreazione === 'chatgpt' }"
         role="dialog"
         aria-modal="true"
         aria-labelledby="lv-titolo-modale"
-        aria-describedby="lv-descrizione-modale"
         tabindex="-1"
-        @submit.prevent="nuovaCampagna"
       >
-        <h2 id="lv-titolo-modale">Nuova campagna</h2>
+        <header class="lv-testata-creazione">
+          <h2 id="lv-titolo-modale">Nuova campagna</h2>
+          <button type="button" class="lv-bottone-secondario dmc-btn dmc-btn--secondary" @click="chiudiCreazione">
+            Chiudi
+          </button>
+        </header>
 
-        <p id="lv-descrizione-modale">È sufficiente un nome. Gli strumenti partiranno vuoti.</p>
+        <div v-if="faseCreazione === 'scelta'" class="lv-scelta-creazione" role="group" aria-label="Modalità di creazione della campagna">
+          <p>Come vuoi creare la tua campagna?</p>
+          <div class="lv-opzioni-creazione">
+            <button type="button" class="lv-opzione-creazione dmc-pannello dmc-carta" data-focus-iniziale @click="faseCreazione = 'manuale'">
+              <strong>Crea da zero</strong>
+              <span>Inizia con una campagna vuota e sviluppala liberamente in DMC.</span>
+            </button>
+            <button type="button" class="lv-opzione-creazione dmc-pannello dmc-carta" @click="faseCreazione = 'chatgpt'">
+              <strong>Crea con ChatGPT</strong>
+              <span>Progetta la campagna con il protocollo DMC e importa il JSON generato.</span>
+            </button>
+          </div>
+        </div>
 
-        <p v-if="errore" class="lv-errore" role="alert">
-          {{ errore }}
-        </p>
-
-        <label class="lv-etichetta">
-          Nome della campagna
-
-          <input
-            class="dmc-campo"
-            v-model="nomeNuovaCampagna"
-            type="text"
-            maxlength="100"
-            required
-            data-focus-iniziale
-            placeholder="Es. Le Ombre di Valdora"
-          />
-        </label>
-
-        <div class="lv-azioni dmc-azioni">
-          <button type="submit" class="lv-bottone-principale dmc-btn">Crea campagna</button>
-
+        <template v-else>
           <button
             type="button"
             class="lv-bottone-secondario dmc-btn dmc-btn--secondary"
-            @click="chiudiCreazione"
+            @click="faseCreazione = 'scelta'; errore = ''"
           >
-            Annulla
+            ← Cambia modalità
           </button>
-        </div>
-      </form>
+          <form v-if="faseCreazione === 'manuale'" class="lv-creazione-manuale" @submit.prevent="nuovaCampagna">
+            <p>È sufficiente un nome. Gli strumenti partiranno vuoti.</p>
+            <p v-if="errore" class="lv-errore" role="alert">{{ errore }}</p>
+            <label class="lv-etichetta">
+              Nome della campagna
+              <input
+                v-model="nomeNuovaCampagna"
+                class="dmc-campo"
+                type="text"
+                maxlength="100"
+                required
+                placeholder="Es. Le Ombre di Valdora"
+              />
+            </label>
+            <div class="lv-azioni dmc-azioni">
+              <button type="submit" class="lv-bottone-principale dmc-btn">Crea campagna</button>
+              <button type="button" class="lv-bottone-secondario dmc-btn dmc-btn--secondary" @click="chiudiCreazione">
+                Annulla
+              </button>
+            </div>
+          </form>
+          <CreazioneAssistitaCampagna
+            v-else-if="faseCreazione === 'chatgpt'"
+            modalita="campagna"
+            @importata="chiudiCreazione"
+          />
+        </template>
+      </section>
     </div>
   </div>
 </template>
@@ -466,6 +492,21 @@ function nuovaCampagna() {
   border-radius: var(--dmc-radius-xs);
   color: var(--dmc-rust);
 }
+
+/* Un'unica scelta iniziale, come la creazione delle creature e delle sessioni. */
+.lv-modale--assistita { width: min(1080px, 100%); }
+.lv-overlay { overflow-y: auto; }
+.lv-modale { max-height: min(90vh, 900px); overflow-y: auto; }
+.lv-testata-creazione { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lv-testata-creazione h2 { margin: 0; }
+.lv-scelta-creazione { display: grid; gap: var(--dmc-space-4); }
+.lv-opzioni-creazione { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--dmc-space-3); }
+.lv-opzione-creazione { display: grid; align-content: start; gap: var(--dmc-space-2); padding: var(--dmc-space-4); min-height: 120px; color: var(--dmc-cream); font: inherit; text-align: left; cursor: pointer; }
+.lv-opzione-creazione strong { color: var(--dmc-amber-light); font-size: 16px; }
+.lv-opzione-creazione span { color: var(--dmc-muted-light); font-size: 13px; line-height: 1.5; }
+.lv-opzione-creazione:hover, .lv-opzione-creazione:focus-visible { border-color: var(--dmc-amber); }
+.lv-creazione-manuale { display: grid; gap: var(--dmc-space-3); }
+.lv-etichetta { display: grid; }
 
 /* ACCESSIBILITÀ */
 
