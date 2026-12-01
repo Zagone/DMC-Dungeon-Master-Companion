@@ -88,7 +88,7 @@ function apriCampagna(id) {
 }
 
 const creazioneAperta = ref(false)
-const assistitaAperta = ref(false)
+const faseCreazione = ref('scelta')
 const modaleCreazione = ref(null)
 const nomeNuovaCampagna = ref('')
 const errore = ref('')
@@ -100,6 +100,7 @@ usaModale(
 )
 
 function apriCreazione() {
+  faseCreazione.value = 'scelta'
   errore.value = ''
   nomeNuovaCampagna.value = ''
   creazioneAperta.value = true
@@ -107,6 +108,7 @@ function apriCreazione() {
 
 function chiudiCreazione() {
   creazioneAperta.value = false
+  faseCreazione.value = 'scelta'
   errore.value = ''
   nomeNuovaCampagna.value = ''
 }
@@ -258,75 +260,53 @@ function nuovaCampagna() {
       DMC · Dungeon Master Companion · Versione di sviluppo
     </footer>
 
-    <div
-      v-if="creazioneAperta"
-      class="dv-overlay dmc-overlay"
-      @click.self="chiudiCreazione"
-    >
-      <form
+    <div v-if="creazioneAperta" class="dv-overlay dmc-overlay" @click.self="chiudiCreazione">
+      <section
         ref="modaleCreazione"
         class="dv-modale dmc-modale"
+        :class="{ 'dv-modale--assistita': faseCreazione === 'chatgpt' }"
         role="dialog"
         aria-modal="true"
         aria-labelledby="dv-titolo-modale"
-        aria-describedby="dv-descrizione-modale"
         tabindex="-1"
-        @submit.prevent="nuovaCampagna"
       >
-        <h2 id="dv-titolo-modale">
-          Nuova campagna
-        </h2>
+        <header class="dv-testata-creazione">
+          <h2 id="dv-titolo-modale">Nuova campagna</h2>
+          <button type="button" class="dv-bottone dmc-btn dmc-btn--secondary" @click="chiudiCreazione">Chiudi</button>
+        </header>
 
-        <p id="dv-descrizione-modale">
-          È sufficiente un nome.
-          Gli strumenti partiranno vuoti.
-        </p>
-
-        <p
-          v-if="errore"
-          class="dv-errore"
-          role="alert"
-        >
-          {{ errore }}
-        </p>
-
-        <label>
-          Nome campagna
-
-          <input
-            v-model="nomeNuovaCampagna"
-            data-focus-iniziale
-            required
-            maxlength="100"
-            placeholder="Es. Le Ombre di Valdora"
-          />
-        </label>
-
-        <div class="dv-azioni dmc-azioni">
-          <button type="button" class="dv-bottone dmc-btn dmc-btn--secondary" @click="creazioneAperta = false; assistitaAperta = true">
-            Crea con ChatGPT
-          </button>
-          <button
-            type="submit"
-            class="dv-bottone dmc-btn"
-          >
-            Crea campagna
-          </button>
-
-          <button
-            type="button"
-            class="dv-bottone dmc-btn dmc-btn--secondary"
-            @click="chiudiCreazione"
-          >
-            Annulla
-          </button>
+        <div v-if="faseCreazione === 'scelta'" class="dv-scelta-creazione" role="group" aria-label="Modalità di creazione della campagna">
+          <p>Come vuoi creare la tua campagna?</p>
+          <div class="dv-opzioni-creazione">
+            <button type="button" class="dv-opzione-creazione dmc-pannello dmc-carta" data-focus-iniziale @click="faseCreazione = 'manuale'">
+              <strong>Crea da zero</strong>
+              <span>Inizia da una campagna vuota e sviluppala liberamente in DMC.</span>
+            </button>
+            <button type="button" class="dv-opzione-creazione dmc-pannello dmc-carta" @click="faseCreazione = 'chatgpt'">
+              <strong>Crea con ChatGPT</strong>
+              <span>Progetta la campagna con il protocollo DMC e importa il JSON generato.</span>
+            </button>
+          </div>
         </div>
-      </form>
-    </div>
-    <div v-if="assistitaAperta" class="dv-overlay dmc-overlay" @click.self="assistitaAperta = false">
-      <section class="dv-modale dmc-modale" style="width:min(96vw,1080px);max-width:1080px;max-height:90vh;overflow:auto" role="dialog" aria-modal="true" aria-label="Crea campagna con ChatGPT">
-        <button type="button" class="dmc-btn dmc-btn--secondary" @click="assistitaAperta = false">Chiudi creazione assistita</button>
-        <CreazioneAssistitaCampagna modalita="campagna" @importata="assistitaAperta = false" />
+
+        <template v-else>
+          <button type="button" class="dv-bottone dmc-btn dmc-btn--secondary" @click="faseCreazione = 'scelta'; errore = ''">
+            ← Cambia modalità
+          </button>
+          <form v-if="faseCreazione === 'manuale'" class="dv-creazione-manuale" @submit.prevent="nuovaCampagna">
+            <p>È sufficiente un nome. Gli strumenti partiranno vuoti.</p>
+            <p v-if="errore" class="dv-errore" role="alert">{{ errore }}</p>
+            <label>
+              Nome campagna
+              <input v-model="nomeNuovaCampagna" class="dmc-campo" required maxlength="100" placeholder="Es. Le Ombre di Valdora" />
+            </label>
+            <div class="dv-azioni dmc-azioni">
+              <button type="submit" class="dv-bottone dmc-btn">Crea campagna</button>
+              <button type="button" class="dv-bottone dmc-btn dmc-btn--secondary" @click="chiudiCreazione">Annulla</button>
+            </div>
+          </form>
+          <CreazioneAssistitaCampagna v-else-if="faseCreazione === 'chatgpt'" modalita="campagna" @importata="chiudiCreazione" />
+        </template>
       </section>
     </div>
   </div>
