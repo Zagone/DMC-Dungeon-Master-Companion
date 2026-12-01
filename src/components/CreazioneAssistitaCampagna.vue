@@ -4,6 +4,7 @@ import ImportaSessioniJSON from './ImportaSessioniJSON.vue'
 import { creaPromptCreazioneDMC } from '../dati/protocolloCreazioneDMC.js'
 import { copiaNegliAppunti } from '../dati/copiaNegliAppunti.js'
 import { leggiJsonDaChatGPT } from '../dati/jsonDaChatGPT.js'
+import { datiCampagna } from '../stato/statoDatiCampagna.js'
 
 const props = defineProps({
   modalita: {
@@ -11,6 +12,7 @@ const props = defineProps({
     default: 'campagna',
     validator: (v) => ['campagna', 'sessioni'].includes(v),
   },
+  campagna: { type: Object, default: null },
 })
 const emit = defineEmits(['importata'])
 const chiave = computed(() => 'dmc_creazione_chatgpt_v1_' + props.modalita)
@@ -113,7 +115,20 @@ const introduzione = computed(() =>
     : 'Prepara le prossime sessioni tenendo conto della continuità della campagna aperta.',
 )
 // Contratto unico per le conversazioni ChatGPT su account diversi.
-const prompt = computed(() => creaPromptCreazioneDMC(dati.value, props.modalita))
+const contestoCampagna = computed(() =>
+  props.modalita === 'sessioni' && props.campagna
+    ? {
+        campagna: props.campagna,
+        sessioni: (datiCampagna.value?.sessioni || []).map((s) => ({
+          titolo: s.titolo,
+          obiettivi: s.obiettivi,
+        })),
+      }
+    : null,
+)
+const prompt = computed(() =>
+  creaPromptCreazioneDMC(dati.value, props.modalita, contestoCampagna.value),
+)
 watch(prompt, () => {
   copiaConfermata.value = false
   feedbackCopia.value = ''
@@ -249,6 +264,11 @@ async function importaCampagna() {
       </div>
       <span class="fase-contatore">Fase {{ indicePasso + 1 }} / 4</span>
     </header>
+    <p v-if="modalita === 'sessioni' && campagna" class="contesto-campagna-chatgpt">
+      Il prompt include automaticamente la descrizione e le sezioni compilate del mondo di
+      <strong>{{ campagna.nome }}</strong>, oltre ai titoli e agli obiettivi delle sessioni esistenti.
+      La continuità con gli eventi già giocati va indicata dal DM.
+    </p>
     <nav class="passi" aria-label="Fasi della creazione">
       <button
         v-for="p in passi"
