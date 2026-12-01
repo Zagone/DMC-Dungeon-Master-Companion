@@ -14,7 +14,7 @@ for (const [nome, pagina] of [['Libreria', libreria], ['Dashboard', home]]) {
     assert.match(pagina, /@click="faseCreazione = 'chatgpt'"/)
     assert.match(pagina, /Crea da zero/)
     assert.match(pagina, /Crea con ChatGPT/)
-    assert.match(pagina, /CreazioneAssistitaCampagna[\\s\\S]*?v-else-if="faseCreazione === 'chatgpt'"/)
+    assert.match(pagina, /CreazioneAssistitaCampagna[\s\S]*?v-else-if="faseCreazione === 'chatgpt'"/)
     assert.match(pagina, /modalita="campagna"/)
     assert.match(pagina, /@importata="chiudiCreazione"/)
     assert.match(pagina, /v-if="faseCreazione === 'manuale'"/)
