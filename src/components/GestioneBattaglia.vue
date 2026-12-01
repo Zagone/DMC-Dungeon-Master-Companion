@@ -853,6 +853,7 @@ function nuovoIncontro() {
         :key="pg.id"
         class="combattente pannello dmc-pannello"
         :class="{
+          'alleato-png': pg.tipoPartecipante === 'png',
           'a-zero': Number(pg.pf) <= 0,
           'turno-attivo': attivo?.id === pg.id,
         }"
@@ -860,7 +861,7 @@ function nuovoIncontro() {
         <header class="riga">
           <div class="nome">
             <h4>{{ pg.nome }}</h4>
-              <small v-if="pg.tipoPartecipante === 'png'">PNG alleato</small>
+              <small v-if="pg.tipoPartecipante === 'png'" class="distintivo-png-alleato">PNG ALLEATO</small>
             <small v-if="attivo?.id === pg.id" class="evidenza"> TURNO ATTIVO </small>
           </div>
 
@@ -1404,6 +1405,27 @@ function nuovoIncontro() {
 </template>
 
 <style scoped>
+.combattente.alleato-png {
+  border-color: var(--dmc-moss);
+  box-shadow: inset 3px 0 0 var(--dmc-moss);
+}
+.combattente.alleato-png.turno-attivo {
+  border-color: var(--dmc-amber);
+  box-shadow: inset 3px 0 0 var(--dmc-amber);
+}
+.distintivo-png-alleato {
+  display: inline-flex;
+  width: fit-content;
+  padding: 3px 7px;
+  border: 1px solid var(--dmc-moss);
+  border-radius: var(--dmc-radius-xs);
+  color: var(--dmc-cream);
+  background: var(--dmc-surface-raised);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
 .scelta-tipo-alleato {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
