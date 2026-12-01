@@ -668,3 +668,21 @@ Infine, per evitare di perdere il contesto passando dalla conduzione al Bestiari
 ### Verifiche e questioni aperte
 
 I primi controlli automatici sulla modifica Battaglia hanno avuto esito positivo. La prima esecuzione CI dopo la modifica alla panoramica ha rilevato una segnalazione Oxlint su uno spread superfluo; la sintassi è stata corretta senza disabilitare controlli. È stato aggiunto il test `tests/alleati-battaglia.test.js` per verificare la destinazione dei PNG nell'array dei personaggi e la distinzione visiva. **La CI complessiva delle ultime modifiche non è ancora confermata in questa annotazione.** Restano da collaudare l'utilizzo del PNG durante un combattimento, i salvataggi dell'atlante e la navigazione Bestiario → Campagne → stessa sessione.
+
+## 1 dicembre 2026 — Riprogettazione dell'atlante e gerarchia di creazione/gestione delle sessioni
+
+### Evidenze dal collaudo
+
+L'utente ha rilevato che il nuovo atlante della campagna, sviluppato come serie di pannelli espandibili in verticale, occupava troppo spazio rispetto all'interazione già validata nella conduzione delle scene (schede orizzontali «Indizi», «Personaggi», «Alternative», «Note DM» con un unico contenuto sottostante). Ha inoltre richiesto che i comandi **«Crea sessione»** e **«Crea con ChatGPT»** fossero collocati nella panoramica della campagna, accanto alla gestione delle sessioni, e non nell'interfaccia di modifica della singola sessione. Infine ha segnalato la scomparsa dell'indicatore «Sessione in conduzione» in seguito alla creazione di una nuova sessione, senza aver avviato la conduzione di quest'ultima.
+
+### Soluzione realizzata
+
+In `GestionePanoramica.vue`, la sezione **«Il mondo della campagna»** mantiene un solo contenitore espandibile e presenta sei **schede selezionabili** (storia, territori, divinità, fazioni, culti, eserciti); sotto le schede compare un **solo pannello di testo**, corrispondente alla categoria attiva. In modifica, è disponibile un'unica `textarea` collegata alla categoria selezionata; gli altri dati dell'ambientazione rimangono invariati. Sono conservati i campi `campagna.ambientazione` introdotti nella revisione precedente, senza migrazioni.
+
+Sempre nella panoramica, i pulsanti **«+ Crea sessione»** e **«Crea con ChatGPT»** aprono due percorsi distinti. Il secondo riutilizza `CreazioneAssistitaCampagna` in modalità `sessioni`, già esistente nel progetto, senza duplicare il protocollo JSON. La creazione manuale genera una nuova sessione nello schema preesistente, salva i dati e **non cambia `dati.conduzione` né `scenaAttivaId` della sessione in corso**. In caso di errore di salvataggio, la nuova sessione è annullata senza cancellare o sostituire le precedenti e viene mostrato un errore. La selezione dalla panoramica ora usa la query string `?sessione=<id>` sulla rotta di Sessioni, così da aprire direttamente la scheda richiesta.
+
+In `GestioneSessioni.vue` sono stati rimossi il form per creare nuove sessioni e il pannello ChatGPT, entrambi fuori contesto rispetto alla modifica della singola sessione. Quando una sessione viene aperta in preparazione, le altre schede sono nascoste (senza essere rimosse dai dati) ed è disponibile il comando **«← Tutte le sessioni»**; il registro PNG globale viene mostrato soltanto nella vista elenco. Non sono stati modificati i meccanismi di conduzione attiva, salvataggio delle scene, incontri o importazione JSON.
+
+### Verifica
+
+Il workflow GitHub Actions sul commit `8137eec` ha completato con successo test automatici, ESLint, Oxlint, build di produzione e analisi del bundle. Sono stati aggiunti quattro test di regressione in `tests/organizzazione-sessioni-panoramica.test.js`, relativi alla separazione creazione/editor, alla navigazione verso la sessione selezionata, all'indipendenza della creazione dalla conduzione e all'atlante a schede. L'ulteriore intervento di salvataggio esplicito, con rollback su errore, richiede la CI dell'ultimo commit. **La segnalazione originale sulla scomparsa della conduzione non è ancora riprodotta e verificata in un browser reale:** i test statici ne coprono soltanto l'indipendenza nel nuovo percorso di creazione. Sono necessari un test manuale di continuità «Sessione A in conduzione → creazione Sessione B → ripresa Sessione A», e un controllo dell'accessibilità delle nuove schede.
